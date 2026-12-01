@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vibration/vibration.dart';
+import 'package:qcf_quran_plus/qcf_quran_plus.dart';
 
 const green = Color(0xFF3F5A2A);
 const gold = Color(0xFFC9A24B);
@@ -88,7 +89,7 @@ class Home extends StatelessWidget {
       Item('الكتب المقروءة على الشيخ', Icons.library_books, () => soon('الكتب المقروءة على الشيخ')),
       Item('الدروس', Icons.play_circle_outline, () => soon('الدروس')),
       Item('الورد العام', Icons.article_outlined, () => soon('الورد العام')),
-      Item('المصحف للقراءة', Icons.auto_stories, () => soon('المصحف للقراءة')),
+      Item('المصحف للقراءة', Icons.auto_stories, () => const QuranReader()),
       Item('المصحف للسماع', Icons.headphones, () => soon('المصحف للسماع')),
       Item('بطاقات المريدين', Icons.badge_outlined, () => soon('بطاقات المريدين')),
     ];
@@ -239,4 +240,99 @@ class Settings extends StatelessWidget {
           ),
         ),
       );
+}
+
+class QuranReader extends StatefulWidget {
+  const QuranReader({super.key});
+  @override
+  State<QuranReader> createState() => _QuranReaderState();
+}
+
+class _QuranReaderState extends State<QuranReader> {
+  PageController? ctrl;
+  bool ready = false;
+  bool tajweed = false;
+  int page = 1;
+  double progress = 0;
+  SharedPreferences? prefs;
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    prefs = await SharedPreferences.getInstance();
+    page = prefs!.getInt('quran_page') ?? 1;
+    tajweed = prefs!.getBool('tajweed') ?? false;
+    ctrl = PageController(initialPage: page - 1);
+    await QcfFontLoader.setupFontsAtStartup(
+        onProgress: (p) => setState(() => progress = p));
+    if (mounted) setState(() => ready = true);
+  }
+
+  void pickSurah() {
+    showModalBottomSheet(
+      context: context,
+      builder: (_) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: ListView.builder(
+          itemCount: 114,
+          itemBuilder: (c, i) => ListTile(
+            leading: Text('${i + 1}'),
+            title: Text(getSurahNameArabic(i + 1)),
+            onTap: () {
+              Navigator.pop(c);
+              ctrl!.jumpToPage(getPageNumber(i + 1, 1) - 1);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ready) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('المصحف')),
+        body: Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+          CircularProgressIndicator(value: progress > 0 ? progress : null),
+          const SizedBox(height: 12),
+          const Text('جاري تجهيز المصحف...'),
+        ])),
+      );
+    }
+    final dark = darkMode.value;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('المصحف - صفحة $page'),
+        actions: [
+          IconButton(icon: const Icon(Icons.list), onPressed: pickSurah),
+          IconButton(
+            icon: Icon(tajweed ? Icons.palette : Icons.palette_outlined),
+            onPressed: () {
+              setState(() => tajweed = !tajweed);
+              prefs?.setBool('tajweed', tajweed);
+            },
+          ),
+        ],
+      ),
+      body: QuranPageView(
+        pageController: ctrl!,
+        highlights: const [],
+        isDarkMode: dark,
+        isTajweed: tajweed,
+        enableTwoPageLayout: false,
+        pageBackgroundColor:
+            dark ? const Color(0xFF14200E) : const Color(0xFFFBF6EE),
+        onPageChanged: (n) {
+          setState(() => page = n);
+          prefs?.setInt('quran_page', n);
+        },
+      ),
+    );
+  }
 }
