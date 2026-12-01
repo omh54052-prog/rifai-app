@@ -12,7 +12,7 @@ jobs:
           flutter create --org com.rifai --project-name rifai_app app
           cp main.dart app/lib/main.dart
           cd app
-          flutter pub add shared_preferences vibration
+          flutter pub add shared_preferences vibration qcf_quran_plus scrollable_positioned_list
           flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
